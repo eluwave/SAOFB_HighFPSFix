@@ -4,7 +4,7 @@
 namespace aim_storage {
 constexpr int lightSize=6784, positionOffset=0x142c, interestOffset=0x1438;
 
-// One verified game-thread sample. No offsets or byte counts from Lua.
+// One verified game-thread sample. Require the verified character layout.
 inline int replaceInterest(void* obj,int bytes,Point current,Point origin,Point saved) {
     if (!obj || bytes!=lightSize || !usable(current) || !usable(origin) || !usable(saved)) return -1;
     auto* data=static_cast<unsigned char*>(obj);

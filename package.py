@@ -1,27 +1,25 @@
-"""Build the Nexus archive from the public source tree and a local native build."""
+"""Create the local Nexus archive from a native build."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parent
-archive = root / "build/HighFPSFix-2.0-beta.1.zip"
-files = {
-    "HighFPSFix/enabled.txt": root / "HighFPSFix/enabled.txt",
-    "HighFPSFix/Scripts/main.lua": root / "HighFPSFix/Scripts/main.lua",
-    "EnemyTiming/enabled.txt": root / "EnemyTiming/enabled.txt",
-    "EnemyTiming/Scripts/main.lua": root / "EnemyTiming/Scripts/main.lua",
-    "DecisionReader/enabled.txt": root / "DecisionReader/enabled.txt",
-    "DecisionReader/dlls/main.dll": root / "build/DecisionReader/dlls/main.dll",
-    "HighFPSFix/INSTALL.md": root / "INSTALL.md",
-    "HighFPSFix/CHANGELOG.md": root / "CHANGELOG.md",
-}
-for path in files.values():
-    if not path.is_file():
-        raise FileNotFoundError(path)
+archive = root / "build/HighFPSFix-2.0-beta.6.zip"
+path = root / "build/HighFPSFix/dlls/main.dll"
+dll = path.read_bytes()
+if any(source.stat().st_mtime_ns > path.stat().st_mtime_ns for source in (root / "native").glob("*") if source.is_file()):
+    raise ValueError("Rebuild main.dll after changing the native sources")
+for symbol in (b"?RegisterEngineTickPreCallback@", b"?RegisterStaticConstructObjectPostCallback@"):
+    if symbol not in dll:
+        raise ValueError("Missing native UE4SS callback")
+if any(name in dll for name in (b"?execute_string@Lua@", b"?register_function@Lua@", b"LoopInGameThreadAfterFrames")):
+    raise ValueError("Unexpected Lua dependency")
+
+files = {"HighFPSFix/enabled.txt": b"", "HighFPSFix/dlls/main.dll": dll}
 with ZipFile(archive, "w", ZIP_DEFLATED) as out:
-    for name, path in files.items():
-        out.write(path, name)
+    for name, data in files.items():
+        out.writestr(name, data)
 with ZipFile(archive) as check:
-    assert check.testzip() is None and set(check.namelist()) == set(files)
-    for name, path in files.items():
-        assert check.read(name) == path.read_bytes()
+    assert check.testzip() is None and check.namelist() == list(files)
+    for name, data in files.items():
+        assert check.read(name) == data
 print(archive)

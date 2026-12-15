@@ -30,7 +30,7 @@ foreach ($line in $environment) {
 }
 
 $build = "$PSScriptRoot/build"
-$dlls = "$build/DecisionReader/dlls"
+$dlls = "$build/HighFPSFix/dlls"
 New-Item -ItemType Directory -Force $dlls | Out-Null
 $deps = (Resolve-Path "$Headers").Path
 $imgui = "$deps/imgui"
@@ -49,7 +49,7 @@ $importLibrary = Join-Path $build 'UE4SS.lib'
 & lib.exe /nologo /machine:x64 "/def:$definition" "/out:$importLibrary"
 if ($LASTEXITCODE -ne 0) { throw 'Could not build the UE4SS import library.' }
 
-$includes = @((Join-Path $source 'UE4SS/include'), $imgui, $textEdit, (Join-Path $fmt 'include'))
+$includes = @($build, (Join-Path $source 'UE4SS/include'), $imgui, $textEdit, (Join-Path $fmt 'include'))
 $includes += 'include/Unreal', 'include/Unreal/Core', 'generated_include' |
     ForEach-Object { Join-Path $source "deps/first/Unreal/$_" }
 $includes += Get-ChildItem -LiteralPath (Join-Path $source 'deps/first') -Directory |

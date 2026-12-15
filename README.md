@@ -1,7 +1,9 @@
-# SAOFB_HighFPSFix
+# High FPS Fix
 
-**High FPS Fix** for **Sword Art Online: Fatal Bullet** (PC 1.9.0). Keeps weapon swapping, supported firing actions and enemy behavior closer to the original 30 FPS timing as your frame rate changes.
+A native UE4SS mod for **Sword Art Online: Fatal Bullet** (PC 1.9.0). Formerly **High FPS Weapon Swap Fix**.
 
-Formerly **High FPS Weapon Swap Fix**. The wider enemy and NPC projectile support is in beta.
+Play above 30 FPS with more consistent weapon swapping, firing speed and scope sway. The mod also reduces excessive enemy tracking and adjusts projectile timing and boss reactions.
 
-[Nexus Mods](https://www.nexusmods.com/saofatalbullet/mods/173) В· [Installation](INSTALL.md) В· [Changelog](CHANGELOG.md) В· [Build from source](BUILD.md)
+**2.0 beta 6** adjusts automatically as your frame rate changes. Support for additional enemy and NPC loadouts is still experimental.
+
+[Nexus Mods](https://www.nexusmods.com/saofatalbullet/mods/173) | [Installation](INSTALL.md) | [Changelog](CHANGELOG.md) | [Build from source](BUILD.md)

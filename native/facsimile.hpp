@@ -1,0 +1,74 @@
+#pragma once
+constexpr Path lightType=L"/Game/Product/Character/Enemy/EN/EN012/BC_EN012_A_WHG_01.BC_EN012_A_WHG_01_C";
+struct Facsimile {
+    Handle controller;
+    uintptr_t pawnId{},targetId{};
+    double last{},start=-1;
+    int wasFire=-1;
+    uint64_t serial{};
+    unsigned held{};
+    struct Snapshot {Point aim;double time,start;bool entered{},done{};std::optional<Point> undo;};
+    std::optional<Snapshot> saved;
+    static Point aim(Obj pawn){return call<Point>(pawn,L"GetAimInterest",Byte{},true);}
+    static int replaceAim(Obj pawn,Point current,Point value){
+        return replaceLight(addr(pawn),current,call<Point>(pawn,L"GetAimPosition",Byte{},true),value);
+    }
+    void restore(){
+        auto previous=saved;saved.reset();
+        if(!previous || !previous->undo) return;
+        auto pawn=ref(controller.get(),L"Pawn");
+        if(!pawn || addr(pawn)!=pawnId) return;
+        auto current=aim(pawn);
+        if(!memcmp(&current,&previous->aim,sizeof(Point))) replaceAim(pawn,current,*previous->undo);
+    }
+    void sample(Obj pawn,Obj target,double now,double dt,bool onset,bool paired,bool delayed,
+                const pacing::FireReading& r){
+        if(!paired || dt>=.025 || start<0 || (saved && saved->done)){restore();return;}
+        auto v=aim(pawn);
+        if(!aim_storage::usable(v) || distance2(v,location(target))>62500){restore();return;}
+        if(!saved){
+            double elapsed=now-start;
+            if(!onset && delayed && elapsed>=.29-2./30-dt*.5 && elapsed<=.245) saved=Snapshot{v,now,start};
+            return;
+        }
+        auto& f=*saved;
+        if(now-f.time>.095 || (!onset && start!=f.start)){restore();return;}
+        if(onset){f.done=true;return;}
+        if(r.phase==2 && r.active==1) f.entered=true;
+        if(!delayed && !f.entered){restore();return;}
+        if(!memcmp(&v,&f.aim,sizeof(Point))) return;
+        if(replaceAim(pawn,v,f.aim)!=1){restore();return;}
+        f.undo=v;
+        auto check=aim(pawn);
+        if(memcmp(&check,&f.aim,sizeof(Point))) restore();
+    }
+    bool update(double now,double fps,const Task* task){
+        auto c=controller.get(),pawn=ref(c,L"Pawn");
+        double dt=now-last;
+        if(!pawn || addr(pawn)!=pawnId || player(pawn) || dt<0 || dt>.15) return false;
+        auto target=targetOf(c),comp=ref(pawn,L"m_action_component");
+        if(!target || !comp || addr(target)!=targetId || !player(target)) return false;
+        if(!dt) return true;
+        auto state=[&](Byte id){return call<Byte>(comp,L"HasActionState",id)!=0;};
+        bool fire=state(13),onset=fire && wasFire==0;
+        wasFire=fire;last=now;
+        auto brain=addr(ref(c,L"BrainComponent"));
+        if(!task || dt>=.05 || state(6) || state(7) || state(8) || !enemy(pawn) ||
+           state(14) || state(17) || state(18) || state(5) || !brain || brain==watched || !ready(brain)){
+            start=-1;serial=0;restore();return true;
+        }
+        if(fps<=40 || dt>=.025) start=-1;
+        else if(onset) start=action(comp).pistol?now:-1;
+        if(now-start>=.35) start=-1;
+        pacing::FireExchange exchange{};
+        auto stats=fireBridge.arm(brain,addr(task->root.object),addr(task->link.object),
+            start<0?0:us(.29-(now-start)),{addr(c),pawnId,targetId},GetCurrentThreadId(),&exchange);
+        light=brain;
+        auto& r=exchange.previous;
+        bool paired=serial && r.serial==serial;
+        bool delayed=paired && stats.held==held+1;
+        serial=exchange.issued;held=stats.held;
+        sample(pawn,target,now,dt,onset,paired && fps>=55,delayed,r);
+        return true;
+    }
+};

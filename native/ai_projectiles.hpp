@@ -1,5 +1,5 @@
 // One game-thread lease per validated AI weapon. Native updates only
-// inspect their own live simulation state and never invoke Lua.
+// inspect their own live simulation state.
 namespace bullets {
 using namespace RC::Unreal;
 using Update=void(*)(uintptr_t,float);
@@ -165,10 +165,7 @@ int guardedDiscover(UObject* controller,UObject* pawn) {
     __try {return discover(controller,pawn);}
     __except(EXCEPTION_EXECUTE_HANDLER) {return -1;}
 }
-int sync(const LuaVM& lua) {
-    auto* c=reinterpret_cast<UObject*>(lua.get_integer());
-    auto* pawn=reinterpret_cast<UObject*>(lua.get_integer());
-    bool high=lua.get_integer()>35;
+int sync(UObject* c,UObject* pawn,bool high) {
     ++frame;
     for(auto& slot:slots) {
         if(!slot.selected) continue;
@@ -179,8 +176,7 @@ int sync(const LuaVM& lua) {
         if(!slot.lease && !slot.clockState.owesTime()) slot.selected=0;
     }
     int result=high && c && pawn ? guardedDiscover(c,pawn):0;
-    lua.set_integer(result);
-    return 1;
+    return result;
 }
 void uninstall() {
     for(auto& slot:slots) slot.selected=0;

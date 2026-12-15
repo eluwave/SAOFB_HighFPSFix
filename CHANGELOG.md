@@ -1,16 +1,26 @@
 # High FPS Fix
 
-## 2.0 beta 1
+## 2.0 beta 6
 
-Renamed **High FPS Weapon Swap Fix** to **High FPS Fix**.
+**High FPS Weapon Swap Fix** is now **High FPS Fix**. This update expands the original swap fix to cover more gameplay affected by frame rate.
 
-- Weapon swapping adapts to your frame rate. A quick tap swaps weapons and holding the button disarms you. The fix respects the game's 60-frame input history and recognizes the WeaponsPack timing variant.
-- Adjusted the delay between shots for supported sniper rifles and shotguns, including Calm Hound, Force 2, AMR Grim Reaper, Honeycomb 87 and Impact Wind.
-- Reduced excessive aim tracking at high FPS across 57 enemy actions. Adjusted how often human NPCs update their aim.
-- Corrected missile acceleration for Shooting Phage and Launcher Laelaps.
-- Adjusted attack decisions, follow-ups and recovery timing for Angry Berserker and Bloody Butcher.
-- Corrected grounded pistol firing intervals and aim timing for the S-Type Light Facsimile.
-- Gave each supported AI projectile its own 30 Hz update schedule. This gives you time to dodge the S-Type Breaker Facsimile at close range. The same timing now applies to compatible enemy and NPC handguns, assault rifles, SMGs, sniper rifles, shotguns and Gatling guns. This wider coverage is experimental.
-- Combined the fixes in one download. Timing adjusts automatically without hotkeys or a fixed FPS preset.
+- **Weapon swapping** - Tap to swap and hold to disarm, even at 240 FPS.
+- **Firing speed** - Adjusted the delay between shots for supported sniper rifles and shotguns, including Calm Hound, Force 2, AMR Grim Reaper, Honeycomb 87 and Impact Wind.
+- **Scope sway** - Corrected the automatic movement of magnified scopes at high FPS. Mouse and controller sensitivity stay unchanged.
+- **Enemy and NPC aim** - Reduced excessive tracking across 57 enemy actions and adjusted how often human NPCs update their aim.
+- **Facsimiles** - Corrected grounded pistol firing and aim timing for S-Type Light. Adjusted projectile timing for S-Type Breaker to make close-range shots easier to dodge at high FPS.
+- **AI projectiles** - Applied 30 Hz movement and first-update timing to compatible enemy and NPC bullets. Wider loadout support is experimental. Player projectiles are unchanged.
+- **Missiles** - Corrected acceleration for Shooting Phage and Launcher Laelaps.
+- **Boss behavior** - Adjusted attack decisions, follow-ups and recovery timing for Angry Berserker and Bloody Butcher.
+- **Performance and installation** - Spread asset checks across frames to reduce hitches after area changes. All fixes now run in one native UE4SS DLL and adjust automatically without hotkeys or FPS presets.
 
-The player keeps the game's normal projectile simulation. Hair physics, lip sync, UI animations and cutscenes are outside this update.
+### Upgrading
+
+Remove the old weapon swap .pak and matching .sig or disable the old WeaponSwapFPSFix mod before installing. If you used a test build, move HighFPSFix, EnemyTiming and DecisionReader out of the Mods folder first. See the [installation guide](INSTALL.md) for requirements and compatibility.
+
+### Changes since the first 2.0 beta
+
+- Replaced the separate Lua and native mods with one HighFPSFix folder. No Scripts folder is required.
+- Added checks for enemy aiming data that loads in stages or resets during area changes.
+- Reduced repeated lookups for unloaded assets and spread action checks across frames.
+- Replaced beta 5's sensitivity adjustment with a correction for automatic scope sway.

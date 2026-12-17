@@ -83,7 +83,6 @@ struct Boss {
                 auto stats=bridge.arm(addr(brain),left,arrivalTime,expected,choice,swing);
                 if(clockBrain!=addr(brain)){
                     clockBrain=addr(brain);ticks=stats.ticks;progress=sample=-1;pending.reset();
-                    logFix(L"Boss decision clock armed");
                 }
                 if(stats.ticks>ticks) progress=now;
                 ticks=stats.ticks;

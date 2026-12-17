@@ -1,5 +1,6 @@
 #pragma once
 #include "clock.hpp"
+#include <atomic>
 
 namespace pacing {
 // One sync from the game thread permits at most one decision deferral.
@@ -92,6 +93,27 @@ public:
         ++stats.held;
         gate.request=root;
         flags &= 0xfb;
+    }
+};
+
+// Slots stay at fixed addresses while worker ticks finish. Serial checks
+// in FireBridge reject completions from a previous occupant.
+struct FireSlots {
+    static constexpr int count=16;
+    FireBridge bridges[count];
+    std::atomic<ptr> tickets[count]{};
+    void clear(int i){
+        tickets[i]=0;
+        bridges[i].arm(0,0,0,0);
+    }
+    FireBridge* take(ptr brain){
+        if(!brain) return nullptr;
+        for(int i=0;i<count;++i){
+            if(tickets[i].load()!=brain) continue;
+            auto expected=brain;
+            if(tickets[i].compare_exchange_strong(expected,0)) return &bridges[i];
+        }
+        return nullptr;
     }
 };
 }

@@ -3,7 +3,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parent
-archive = root / "build/HighFPSFix-2.0-beta.6.zip"
+archive = root / "build/HighFPSFix-2.0-beta.7.zip"
 path = root / "build/HighFPSFix/dlls/main.dll"
 dll = path.read_bytes()
 if any(source.stat().st_mtime_ns > path.stat().st_mtime_ns for source in (root / "native").glob("*") if source.is_file()):

@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <Windows.h>
+#include "hair.hpp"
 #include <atomic>
 #include <Mod/CppUserModBase.hpp>
 #include <DynamicOutput/DynamicOutput.hpp>
@@ -12,11 +13,11 @@
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <vector>
 #include <deque>
-#include <set>
 #include <optional>
 #include "timing.hpp"
 #include "fire.hpp"
 #include "interest.hpp"
+#include "light_types.hpp"
 #include "projectile.hpp"
 #include <chrono>
 #include <Unreal/AActor.hpp>
@@ -31,8 +32,8 @@ const auto base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
 const auto table=base+0x3968e30;
 const auto original=reinterpret_cast<Tick>(base+0x1c073e0);
 pacing::Bridge bridge;
-pacing::FireBridge fireBridge;
-std::atomic<uintptr_t> light{},watched{};
+pacing::FireSlots shots;
+std::atomic<uintptr_t> watched{};
 // The worker inspects only its own live behavior-tree stack.
 int activeInput(uintptr_t brain,const pacing::FireReading& w) {
     using namespace pacing;
@@ -44,17 +45,15 @@ int activeInput(uintptr_t brain,const pacing::FireReading& w) {
     return get<ptr>(top,8)==w.task ? 1 : 0;
 }
 void pacedTick(uintptr_t self,float dt,int mode,void* fn) {
-    auto expectedLight=self;
-    if (self && light.compare_exchange_strong(expectedLight,0)) {
+    if (auto* fireBridge=shots.take(self)) {
         pacing::Gate fireGate;
         pacing::FireReading r{};
-        fireBridge.begin(fireGate,self,dt,nullptr,&r);
+        fireBridge->begin(fireGate,self,dt,nullptr,&r);
         __try { original(self,dt,mode,fn); }
         __finally { fireGate.end(self); }
         if (r.serial) {
-            r.worker=GetCurrentThreadId();
-            if (r.phase) r.active=activeInput(self,r);
-            fireBridge.finish(r);
+            if(r.phase==2) r.active=activeInput(self,r);
+            fireBridge->finish(r);
         }
         return;
     }
@@ -90,8 +89,7 @@ int replaceLight(uintptr_t address,aim_storage::Point current,aim_storage::Point
     auto* pawn=reinterpret_cast<RC::Unreal::UObject*>(address);
     auto* cls=pawn ? pawn->GetClassPrivate() : nullptr;
     if (!cls || cls->GetPropertiesSize()!=aim_storage::lightSize) return -4;
-    const auto name=cls->GetFullName();
-    if (!name.ends_with(STR(" /Game/Product/Character/Enemy/EN/EN012/BC_EN012_A_WHG_01.BC_EN012_A_WHG_01_C"))) return -5;
+    if (!light_types::aimCandidate(cls->GetPathName())) return -5;
     return aim_storage::replaceInterest(pawn,cls->GetPropertiesSize(),current,origin,saved);
 }
 

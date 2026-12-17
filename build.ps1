@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)] [string] $Ue4ssSource,
     [Parameter(Mandatory)] [string] $Ue4ssDll,
     [Parameter(Mandatory)] [string] $Headers,
-    [Parameter(Mandatory)] [string] $Zydis
+    [Parameter(Mandatory)] [string] $Zydis,
+    [Parameter(Mandatory)] [string] $PhysX
 )
 
 $ErrorActionPreference = 'Stop'
@@ -61,5 +62,9 @@ $opts = @('/nologo', '/MD', '/EHsc', '/std:c++latest', '/O2', '/utf-8', '/DUNICO
     '/DUBT_COMPILED_PLATFORM=Win64', '/DFMT_HEADER_ONLY')
 $opts += $includes | ForEach-Object { "/I$_" }
 
-& cl.exe @opts /LD "$PSScriptRoot/native/clock.cpp" "/Fo:$build/clock.obj" "/Fe:$dlls/main.dll" /link $importLibrary "/IMPLIB:$build/clock.lib"
+$sdk=(Resolve-Path -LiteralPath $PhysX).Path
+$opts += @('/DNDEBUG',"/I$sdk/PhysX_3.4/Include","/I$sdk/PxShared/include")
+# Use the game's loaded PhysX runtime. No SDK DLLs are bundled.
+& cl.exe @opts /LD "$PSScriptRoot/native/clock.cpp" "/Fo:$build/clock.obj" "/Fe:$dlls/main.dll" /link $importLibrary "/IMPLIB:$build/clock.lib" `
+    "/LIBPATH:$sdk/Lib/Win64/VS2015" PhysX3_x64.lib delayimp.lib /DELAYLOAD:PhysX3_x64.dll
 if ($LASTEXITCODE) {throw "HighFPSFix build failed"}

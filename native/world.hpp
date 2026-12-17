@@ -2,18 +2,20 @@
 #include "tracking.hpp"
 #include "facsimile.hpp"
 #include "boss.hpp"
+#include "ai_recoil.hpp"
 struct World {
+    AiRecoil recoil;
     Observer observer;
     std::vector<Pending> incoming;
     std::vector<Task> tasks;
     std::vector<Handle> controllers;
     std::optional<Boss> boss;
     std::optional<Pause> pause;
-    std::optional<Facsimile> pistol;
-    std::set<std::wstring> reported;
+    std::optional<Facsimile> pistols[pacing::FireSlots::count];
     size_t cursor{};
     double lastLight=-10,desired=.05,previousFPS{},stableSince{};
     bool projectileFailed{};
+    bool coopTiming{};
     void receive(Assets& assets,double now,double fps){
         incoming.clear();
         {std::lock_guard lock(observer.guard);incoming.swap(observer.pending);}
@@ -47,10 +49,18 @@ struct World {
     }
     const Task* syncTasks(double now,double fps){
         double value=now-lastLight<=2 ? press(fps):.05;
+        const bool active=std::any_of(std::begin(pistols),std::end(pistols),
+            [](const auto& p){return p && p->coop;});
+        const bool next=useCoopTiming(active,fps);
+        if(next) value=1./fps;
+        if(next || coopTiming) desired=value;
+        coopTiming=next;
         if(fps!=previousFPS){previousFPS=fps;stableSince=now;}
         if(now-stableSince>=.55 || value==.05 || value==.025 || value==.0125 || std::abs(value-desired)>desired*.03)
             desired=value;
         std::erase_if(tasks,[&](Task& task){return !task.update(now,desired,fps>31);});
+        if(std::none_of(std::begin(pistols),std::end(pistols),[](const auto& p){return bool(p);}))
+            return nullptr;
         const Task* selected{};
         for(auto& task:tasks) if(task.input && task.applied){
             if(!closeTo(task.applied,desired)) return nullptr;
@@ -73,13 +83,19 @@ struct World {
                 if(!c) controllers.erase(controllers.begin()+cursor);
                 else {
                     pawn=ref(c,L"Pawn");
-                    if(pawn && !player(pawn) && (cls=typePath(pawn)).starts_with(L"/Game/Product/Character/")){
+                    if(pawn && !player(pawn) && light_types::inspect(cls=typePath(pawn))){
+                        recoil.observe(c,pawn,now);
                         assets.family(cls,now);
-                        if(!pistol && cls==lightType && enemy(pawn)){
+                        if(light_types::supported(cls) && enemy(pawn) &&
+                           std::none_of(std::begin(pistols),std::end(pistols),[&](auto& p){
+                               return p && (p->pawnId==addr(pawn) || p->controller.link.object==c);
+                           })){
                             auto target=targetOf(c);
-                            if(target && player(target)){
+                            if(target && player(target)) for(auto& pistol:pistols) if(!pistol){
                                 pistol=Facsimile{h,addr(pawn),addr(target),now};
-                                logFix(L"S-Type Light tracking active");
+                                pistol->coop=cls==light_types::coopLightType;
+                                pistol->knownAim=light_types::aimCandidate(cls);
+                                break;
                             }
                         }
                     } else pawn=nullptr;
@@ -89,7 +105,6 @@ struct World {
         if(!projectileFailed){
             int result=bullets::sync(c,pawn,std::round(fps)>35);
             if(result<0){projectileFailed=true;logFix(L"AI projectile pacing unavailable");}
-            if(result>0 && reported.insert(cls).second) logFix(L"AI projectile timing enabled for "+cls);
         }
     }
     void resume(double now){
@@ -102,14 +117,17 @@ struct World {
         receive(assets,now,fps);
         auto task=syncTasks(now,fps);
         inspect(assets,now,fps);
-        if(pistol){
+        for(int i=0;i<pacing::FireSlots::count;++i){
+            auto& pistol=pistols[i];
+            if(!pistol) continue;
+            shots.tickets[i]=0;
             bool keep=false;
-            try {keep=pistol->update(now,fps,task);}
+            try {keep=pistol->update(now,fps,task,i);}
             catch(...){logFix(L"Facsimile sample unavailable");}
             if(keep && pistol->last==now) lastLight=now;
             if(!keep){
                 try {pistol->restore();}catch(...){}
-                pistol.reset();light=0;fireBridge.arm(0,0,0,0);
+                pistol.reset();shots.clear(i);
             }
         }
         if(boss){

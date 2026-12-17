@@ -75,7 +75,6 @@ struct Task:Handle {
         float old=*value;
         *value=float(next);
         if(!closeTo(*value,next)){*value=old;return false;}
-        if(!applied && eligible) logFix(input?L"AI firing task verified":L"Human aim service verified");
         applied=next;
         return eligible;
     }

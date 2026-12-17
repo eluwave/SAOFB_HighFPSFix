@@ -58,8 +58,8 @@ bool enemy(Obj o){
 }
 Point location(Obj o){return call<Point>(o,L"K2_GetActorLocation");}
 double distance2(Point a,Point b){double x=a.x-b.x,y=a.y-b.y;return x*x+y*y;}
-struct Action {int id=-1; bool finished{},pistol{};};
-Action action(Obj comp){
+struct Action {int id=-1; bool finished{},pistol{},wg1{},wg5{},wg3{};};
+Action action(Obj comp,bool checkWG1=false,Path dualFire={},bool checkWG3=false){
     Action result;
     auto list=read<Array>(comp,L"m_actions");
     if(!list.ok(64)) return result;
@@ -79,7 +79,14 @@ Action action(Obj comp){
         if(!asset) continue;
         int layer=number(asset,L"layer_index"),id=number(asset,L"action_id");
         if(layer==0){result.id=id;result.finished=row[done->GetOffset_Internal()]!=0;}
-        if(layer==1 && id==300 && asset->GetPathName()==L"/Game/Product/Character/Human/Common/Action/WHG/ACT_AF1_WHG_WG2_Fire.ACT_AF1_WHG_WG2_Fire") result.pistol=true;
+        if(layer!=1 || id!=300) continue;
+        if(checkWG3)
+            result.wg3=asset->GetPathName()==L"/Game/Product/Character/Human/Common/Action/WLC/ACT_AF1_WLC_WG3_Fire.ACT_AF1_WLC_WG3_Fire";
+        else if(!dualFire.empty())
+            result.wg5=asset->GetPathName()==dualFire;
+        else if(checkWG1)
+            result.wg1=asset->GetPathName()==L"/Game/Product/Character/Human/Common/Action/WAS/ACT_AF1_WAS_WG1_Fire.ACT_AF1_WAS_WG1_Fire";
+        else if(asset->GetPathName()==L"/Game/Product/Character/Human/Common/Action/WHG/ACT_AF1_WHG_WG2_Fire.ACT_AF1_WHG_WG2_Fire") result.pistol=true;
     }
     return result;
 }

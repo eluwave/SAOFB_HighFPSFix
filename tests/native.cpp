@@ -1,4 +1,17 @@
+#include <initializer_list>
 #include "fire.hpp"
+#include "light_types.hpp"
+namespace {
+using namespace light_types;
+static_assert(aimCandidate(lightType) && aimCandidate(coopLightType));
+static_assert(!aimCandidate(baseLightType));
+static_assert(!aimCandidate(L"/Game/Product/Asset/Quest/CoopEXQuest/Enemy/EXCoop02/BC_EN012_A_WHG_01_EX.Other_C"));
+static_assert(!aimCandidate(L"/Game/Product/Character/Enemy/EN/EN012/BC_EN012_A_WHG_NM00.BC_EN012_A_WHG_NM00_C"));
+static_assert(inspect(coopLightType) && supported(coopLightType));
+static_assert(inspect(lightType) && supported(lightType) && supported(baseLightType));
+static_assert(!inspect(L"/Game/Product/Asset/Quest/CoopEXQuest/Enemy/EXCoop02/BC_EN012_A_WHG_01_EX.Other_C"));
+static_assert(!supported(L"/Game/Product/Character/Enemy/EN/EN012/BC_EN012_A_WHG_NM00.BC_EN012_A_WHG_NM00_C"));
+}
 #include "projectile.hpp"
 #include "interest.hpp"
 #include <cassert>
@@ -11,7 +24,30 @@ struct Block {
     operator ptr() {return reinterpret_cast<ptr>(data);}
     template<class T> void put(int off,T value) { *reinterpret_cast<T*>(data+off)=value; }
 };
+#include "door_motion.hpp"
+static void doorTest(){
+    using door_motion::corrected;
+    struct V {float x,y,z;};
+    for(int fps:{30,60,120,240}) for(V dir:{V{1,0,0},V{0,1,0},V{-1,0,0},V{0,-1,0},V{0,0,-1},V{.6f,-.8f,0}}){
+        V p{5500,17500,500};
+        for(int i=1;i<=2*fps;++i){
+            float t=float(i)/fps;
+            if(t>1) t=2-t;
+            float step=10*t*t*(3-2*t);
+            V raw{p.x+step*dir.x,p.y+step*dir.y,p.z+step*dir.z};
+            p=corrected(p,raw,1.f/fps);
+            if(fps==30) assert(p.x==raw.x && p.y==raw.y && p.z==raw.z);
+        }
+        assert(std::abs(p.x-5500-300*dir.x)<.2f);
+        assert(std::abs(p.y-17500-300*dir.y)<.2f);
+        assert(std::abs(p.z-500-300*dir.z)<.2f);
+    }
+    assert(corrected(V{},V{8,8,0},.004f).x==8);
+    assert(corrected(V{},V{5,0,0},0).x==5);
+    std::puts("Door camera direction, frame rates and jump exclusions passed");
+}
 int main(){
+    doorTest();
     {
         using namespace projectile;
         struct FakeShot {unsigned char padding[0x50]; float offset;};
@@ -138,6 +174,17 @@ int main(){
         b.put<uint16_t>(0x368,1); b.put<uint16_t>(0x2a0,1); b.put<uint8_t>(0x2a2,3);
         b.put(0x2b0,2); b.put<ptr>(0x238,f); b.put<ptr>(0x298,root);
         f.put<ptr>(72,root);
+        {
+            FireSlots slots;
+            for(int i=0;i<slots.count;++i) slots.tickets[i]=100+i;
+            assert(!slots.take(0) && !slots.take(99));
+            slots.clear(3);
+            for(int i=slots.count-1;i>=0;--i){
+                assert(slots.take(100+i)==(i==3?nullptr:&slots.bridges[i]));
+                assert(!slots.take(100+i));
+            }
+            puts("Independent Light firing tickets passed");
+        }
         FireBridge fire;
         for (int fps:{30,60,120,240}) {
             float dt=1.f/fps;

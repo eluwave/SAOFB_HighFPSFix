@@ -32,7 +32,6 @@ struct Branch {
         *x=float(start+shift);
         if(dest!=43) *y=float(end+shift);
         if(!matches(shift)){*x=oldX;*y=oldY;stopped=true;return;}
-        if(!applied) logFix(std::wstring(L"Firing action active ")+std::wstring(path));
         active=true;pending=false;attempts=0;applied=shift;
     }
 };
@@ -53,14 +52,12 @@ struct Assets {
         auto tap=field<int>(findObject(L"/Game/Product/Character/Human/Common/Command/CMD_Human_WeaponChange.CMD_Human_WeaponChange"),L"m_button_keep_frame");
         auto disarm=field<int>(findObject(L"/Game/Product/Character/Human/Common/Command/CMD_Human_WeaponDisarm.CMD_Human_WeaponDisarm"),L"m_button_keep_frame");
         if(!tap || !disarm){
-            if(!retry) logFix(L"Waiting for swap assets");
             retry=refresh;return;
         }
         if((*tap!=9 && (!applied || *tap!=applied-1)) || (*disarm!=10 && *disarm!=12 && (!applied || *disarm!=applied))){
             stopped=true;logFix(L"Unexpected swap thresholds, preserving other mod values");return;
         }
         *tap=hold-1;*disarm=hold;
-        if(!applied) logFix(L"Native swap timing active");
         applied=hold;
     }
     void created(Path key){
@@ -143,8 +140,6 @@ struct Assets {
             if(!p.pending) logFix(L"Skipped mismatched aim profile "+std::wstring(p.path));
             return;
         }
-        if(!p.active && p.path.find(L"ACT_EN001_A_Fire.")!=Path::npos)
-            Output::send<LogLevel::Normal>(STR("[HighFPSFix] aim verified ACT_EN001_A_Fire fps={:.1f}\n"),fps);
         p.confirm=p.confirm && now>=p.confirm?0:now+1;
         p.applied=exponent;p.attempts=0;p.pending=false;p.active=true;
     }

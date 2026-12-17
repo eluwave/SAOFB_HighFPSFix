@@ -37,6 +37,17 @@ inline double press(double fps) {
     if(fps>=228) return .0125;
     return std::abs(fps-120)<=3 ? .025 : 3/fps;
 }
+// Shared human AI input template, enabled only while tracking the quest variant.
+inline bool useCoopTiming(bool tracking,double fps){
+    return tracking && std::isfinite(fps) && fps>=150;
+}
+inline double lightStart(double previous,double now,double fps,double dt,bool coop,
+                         bool airborne,bool interrupted,bool onset,bool pistol){
+    if(interrupted || !(dt>0 && dt<.025) || !(fps>40) ||
+       (airborne && !useCoopTiming(coop,fps))) return -1;
+    if(onset) return pistol ? now : -1;
+    return previous>=0 && now>=previous && now-previous<.35 ? previous : -1;
+}
 inline double power(double fps) { return fps<=31 ? 1 : 30/fps; }
 inline double scale(double rate,double exponent) {return 1-std::pow(1-rate,exponent);}
 inline bool closeTo(double a,double b) {return std::abs(a-b)<.00001;}
